@@ -1,65 +1,193 @@
+<div align="center">
+
 # GitScope
 
 **Understand the story behind your code.**
 
-GitScope is a local-first, deterministic Git intelligence, code architecture visualization, software evolution analysis, and repository learning platform — designed with a **Minimalist Editorial** interface (`Instrument Serif` + `Inter`).
+A local-first, deterministic Git intelligence, code architecture visualization, software evolution analysis, and repository learning platform.
 
-- **Zero LLMs, AI models, or GPU requirements.**
-- **Read-only static analysis.** Never executes imported repository code, hooks, or build scripts.
-- **Evidence-backed.** Confirmed static imports and Git DAG edges are always clearly distinguished from statistical historical co-change coupling.
-- **Lightweight modular monolith.** Next.js 15 + FastAPI + SQLite, built to run comfortably on a 16 GB MacBook Air.
+![Next.js](https://img.shields.io/badge/Next.js-15-0f172a?style=flat-square&logo=next.js)
+![React](https://img.shields.io/badge/React-19-162235?style=flat-square&logo=react)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-2563eb?style=flat-square&logo=typescript)
+![FastAPI](https://img.shields.io/badge/FastAPI-Python-0f766e?style=flat-square&logo=fastapi)
+![SQLite](https://img.shields.io/badge/SQLite-WAL-334155?style=flat-square&logo=sqlite)
+![Zero LLMs](https://img.shields.io/badge/AI%20%2F%20LLM-None%20(100%25%20Deterministic)-0f172a?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-475569?style=flat-square)
+
+</div>
 
 ---
 
-## Core Features
+## Why GitScope?
 
-### 1. Repository Ingestion
-- **Local repository path** (read-only analysis; never modifies your working tree)
-- **GitHub HTTPS URL** (managed local clone)
-- **ZIP archive upload** (strict path-traversal protection, 100 MB safety limit)
+Developers normally investigate **Git history**, **code architecture**, and **software evolution** in completely separate tools. GitScope connects them inside one reproducible, local-first platform built around three core differentiators:
 
-### 2. Repository Overview (`/repos/[id]`)
-- Editorial KPI strip (commits, contributors, tracked files, local branches, tags) with contextual metric definitions
-- Commit activity timeline (Recharts area chart)
-- Language breakdown, top directories, likely entry points, key contributors, recent commits
-- Deterministic repository indicators (README present, test files detected — never executed)
+1. **Unified File Intelligence** — Connect a file's Git history, contributors, confirmed static dependencies, statistical co-change coupling, AST symbols, complexity, and potential change impact in one view.
+2. **Historical Architecture Evolution** — Compare any two commits, tags, or branches directly from read-only Git objects to see how files, directories, dependencies, and symbols evolved.
+3. **Guided Repository Learning** — A deterministic 6-stage Beginner Mode powered by the actual imported repository, paired with full technical depth in Developer Mode.
 
-### 3. History Explorer (`/repos/[id]/history`)
-Three interactive modes with shared search, author, branch, commit-type, date-range filters, refresh, and JSON export:
-- **Commit Timeline (Default)** — Spacious chronological feed grouped by Today, This week, This month, and Earlier months/years with progressive loading
-- **Branch Explorer** — Real horizontal Git branch tracks (not synthetic layout lanes) showing branch tips, tags, merge commits, and divergence/common ancestors
-- **Activity Explorer** — 16-week daily contribution calendar heatmap, weekly/monthly bar charts, and contributor activity breakdown
-- **Contextual Commit Detail Panel** — Full hash (copyable), full message, author, timestamp, clickable parent commits, changed files, and a **real unified Git diff viewer**
+> **Non-negotiable principles:** Zero LLMs or model downloads · Never executes imported repository code · Every edge has traceable evidence · Runs comfortably on a 16 GB MacBook Air.
 
-### 4. Graph Explorer (`/repos/[id]/relationships`)
-Spacious canvas-first layout (~85–90% viewport width when side panels are collapsed) with adaptive zoom labels, node/edge hover tooltips, fullscreen mode, **Isolate direct neighbors**, directory filter, and max-edge controls:
-- **Static Dependency Graph** — Hierarchical layout by default; confirmed imports with directional arrows
-- **Change Coupling Graph** — Force-directed layout; dashed edges for statistical co-change correlation
-- **Module Dependency Graph** — Directory-level aggregation of confirmed static imports
-- **Contributor Network Graph** — Authors linked by shared edited files
-- **Directory Activity** — Treemap (with click-to-drill-down), horizontal bar chart, and expandable directory tree
-- **Maintenance Hotspots** & **Code Ownership** tables
+---
 
-### 5. Unified File Intelligence (`/repos/[id]/files`)
-Connects Git history with source-code architecture for any file (supports `?file=<path>` deep links):
-- Overview metrics (LOC, cyclomatic complexity, symbols, imports, imported by, co-changes)
-- File commit history & contributors
-- Confirmed static dependencies (clickable cross-navigation)
-- Statistical co-change partners (clickable cross-navigation)
-- Searchable functions, classes, and methods with line ranges & complexity
-- Categorized Change Impact Explorer (direct, reverse, historical co-change, same-module peers)
+## System Architecture
 
-### 6. Evolution Studio (`/repos/[id]/evolution`)
-- Select any two commits, tags, or branches as Earlier vs Later snapshots
-- Read-only snapshot analysis via Git objects (`git ls-tree` / `git show`)
-- Side-by-side color-coded architecture comparison (added, removed, modified, unchanged)
-- Structured diffs for dependencies, directories, and symbols (functions & classes)
-- Cumulative net line growth timeline chart
+```mermaid
+flowchart TB
+    subgraph Client["Frontend (Next.js 15 · React 19 · TypeScript)"]
+        UI["Editorial Cinematic UI\nInstrument Serif + Inter"]
+        CY["Cytoscape.js Graphs\n(DAG · Dependency · Coupling · Network)"]
+        RC["Recharts Analytics\n(Timelines · Bar Charts)"]
+        DA["Directory Activity\n(Treemap · Bars · Tree)"]
+    end
 
-### 7. Learning Hub (`/repos/[id]/learning`)
-- Deterministic 6-stage Beginner Mode powered by actual repository data (zero LLMs)
-- Live deep-links from each chapter straight to real files, commits, graphs, and comparisons
-- Interactive tasks, knowledge checks with explanations, persistent SQLite progress tracking, and a technical glossary
+    subgraph API["Backend Modular Monolith (FastAPI · Pydantic)"]
+        R_REPO["/api/repositories"]
+        R_HIST["/api/commits & /diff"]
+        R_FILE["/api/files/{id}/intelligence"]
+        R_GRAPH["/api/graphs/{type}"]
+        R_EVO["/api/snapshots/compare"]
+        R_LEARN["/api/learning-path"]
+    end
+
+    subgraph Engine["Deterministic Analysis Engine (Read-Only)"]
+        GIT["Git Analyzer\n(native git CLI, shell=False)"]
+        AST["Source Parser\n(Python AST + JS/TS lexer)"]
+        DEP["Static Dependency\nAnalyzer"]
+        CPL["Change Coupling\nAnalyzer"]
+        EVO["Snapshot Evolution\nComparator"]
+        LRN["Rule-Based\nLearning Engine"]
+    end
+
+    subgraph Storage["Local Persistence"]
+        DB[("SQLite (WAL + FK)\nbackend/data/gitscope.db")]
+        REPOS["Managed Clones / ZIPs\nbackend/data/repositories/"]
+    end
+
+    UI --> CY & RC & DA
+    Client -->|"REST / JSON"| API
+    API --> Engine
+    GIT & AST & DEP & CPL & EVO & LRN --> DB
+    R_REPO --> REPOS
+```
+
+---
+
+## Data & Evidence Flow
+
+GitScope strictly separates **confirmed** relationships (from Git's commit DAG and static source parsing) from **inferred / statistical** relationships (from historical co-change patterns). A file that changes alongside another file is never labeled as importing it.
+
+```mermaid
+flowchart LR
+    A["Repository Input\n(Local · GitHub URL · ZIP)"] --> B["Validate Path & Read Git Objects\n(No code execution)"]
+    B --> C["Extract History\n(Commits · Branches · Tags · Diffs)"]
+    B --> D["Static Source Parsing\n(Python AST · JS/TS)"]
+
+    C --> E["Confirmed Git DAG\n& File History"]
+    C --> F["Statistical Change Coupling\n(Co-change Jaccard Ratio)"]
+    D --> G["Confirmed Static\nDependencies & Symbols"]
+
+    E & F & G --> H["SQLite Knowledge Store"]
+    H --> I["Unified File Intelligence\n& Change Impact Explorer"]
+    H --> J["Evolution Studio\n(Snapshot A vs Snapshot B)"]
+    H --> K["6-Stage Learning Hub\n(Real Repo Evidence)"]
+```
+
+---
+
+## Feature Matrix
+
+| Workspace | Route | Key Capabilities |
+| :--- | :--- | :--- |
+| **Landing & Import** | `/` | Cinematic hero with video + fallback, Local path / GitHub HTTPS URL / ZIP archive import |
+| **Overview** | `/repos/[id]` | Editorial KPI strip with contextual metric definitions, commit timeline, languages, health signals, entry points |
+| **History Explorer** | `/repos/[id]/history` | **Commit Timeline** (default), **Branch Explorer** (real horizontal branch tracks), **Activity Explorer** (calendar heatmap + weekly/monthly charts), real **Unified Diff Viewer**, JSON export |
+| **Graph Explorer** | `/repos/[id]/relationships` | Canvas-first (~85–90% width) with collapsible filters/details, adaptive zoom labels, fullscreen, isolate neighbors, **Static Dependencies**, **Change Coupling**, **Module Graph**, **Contributor Network**, **Directory Activity** (Treemap/Bars/Tree), **Hotspots**, **Code Ownership** |
+| **File Intelligence** | `/repos/[id]/files` | Unified 7-tab view (Overview, History, Contributors, Dependencies, Co-Changes, Symbols, Impact), `?file=<path>` deep-linking, clickable cross-file navigation, symbol search |
+| **Evolution Studio** | `/repos/[id]/evolution` | Earlier vs Later snapshot selector (commit/branch/tag), side-by-side color-coded diff, added/removed dependencies, directories & symbols, net line growth timeline |
+| **Learning Hub** | `/repos/[id]/learning` | 6 deterministic chapters backed by real repo data, live deep-links to files/graphs/commits, knowledge checks, SQLite progress tracking, technical glossary |
+| **Settings** | `/repos/[id]/settings` | Theme toggle (light/dark editorial), re-run analysis, remove repository, local-first privacy summary |
+
+---
+
+## Historical Snapshot Comparison Flow
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as Evolution Studio
+    participant API as FastAPI Backend
+    participant Git as Git Object Store (read-only)
+
+    User->>UI: Select Snapshot A & Snapshot B
+    UI->>API: POST /api/repositories/{id}/snapshots/compare
+    API->>Git: git ls-tree & git show (ref A)
+    API->>Git: git ls-tree & git show (ref B)
+    API->>API: Parse AST / JS-TS & diff files, deps, symbols, CC
+    API-->>UI: Structured delta + side-by-side node sets
+    UI-->>User: Added (green) · Removed (red) · Modified (blue)
+```
+
+---
+
+## Real-World Benchmark — Kalanjiyam (Django)
+
+GitScope was verified against the open-source Django repository **Kalanjiyam** stored locally in SQLite:
+
+| Metric | Value |
+| :--- | ---: |
+| Commits analyzed | `1,147` |
+| Contributors | `21` |
+| Tracked files (`HEAD`) | `641` |
+| Supported files parsed (Python / JS / TS) | `376` |
+| Unsupported / non-code files disclosed | `265` |
+| Extracted symbols (classes, functions, methods) | `3,389` |
+| Confirmed static dependency edges | `846` |
+| Statistical co-change coupling pairs | `500` |
+
+---
+
+## Database Schema (Core Entities)
+
+```mermaid
+erDiagram
+    REPOSITORIES ||--o{ COMMITS : contains
+    REPOSITORIES ||--o{ CONTRIBUTORS : has
+    REPOSITORIES ||--o{ BRANCHES : tracks
+    REPOSITORIES ||--o{ TAGS : tracks
+    REPOSITORIES ||--o{ FILES : contains
+    REPOSITORIES ||--o{ RELATIONSHIPS : stores
+    REPOSITORIES ||--o{ SNAPSHOTS : caches
+    REPOSITORIES ||--o{ LEARNING_PROGRESS : records
+    COMMITS ||--o{ FILE_CHANGES : records
+    CONTRIBUTORS ||--o{ COMMITS : authors
+    FILES ||--o{ FILE_CHANGES : modified_by
+    FILES ||--o{ CODE_ENTITIES : defines
+```
+
+---
+
+## Key API Endpoints
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | Service health and version |
+| `POST` | `/api/repositories/import` | Import a local Git repository |
+| `POST` | `/api/repositories/import/github` | Clone and analyze an HTTPS GitHub repo |
+| `POST` | `/api/repositories/import/zip` | Upload and safely analyze a `.zip` archive |
+| `GET` | `/api/repositories/{id}/overview` | Aggregated dashboard metrics and timeline |
+| `GET` | `/api/repositories/{id}/commits` | Paginated commits with search, author, type & date filters |
+| `GET` | `/api/repositories/{id}/commits/{ref}/diff` | Read-only unified Git diff (commit or single file) |
+| `GET` | `/api/repositories/{id}/branches-explorer` | Real Git branch tracks, tips, tags & divergence |
+| `GET` | `/api/repositories/{id}/files/{file_id}/intelligence` | Unified File Intelligence payload |
+| `GET` | `/api/repositories/{id}/graphs/{type}` | `commit-history`, `static-dependencies`, `change-coupling`, `module-dependencies`, `contributor-network` |
+| `GET` | `/api/repositories/{id}/analytics` | Hotspots, code ownership & directory activity |
+| `POST` | `/api/repositories/{id}/snapshots/compare` | Compare two commits, tags, or branches |
+| `GET` | `/api/repositories/{id}/evolution` | Chronological net-line evolution timeline |
+| `GET` | `/api/repositories/{id}/learning-path` | 6-stage deterministic learning journey |
+| `POST` | `/api/repositories/{id}/learning-path/progress` | Save chapter completion state |
+
+Interactive OpenAPI docs are available at `http://localhost:8000/docs` when the backend is running.
 
 ---
 
@@ -69,14 +197,14 @@ Connects Git history with source-code architecture for any file (supports `?file
 gitscope/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py                # FastAPI app entry point
-│   │   ├── config.py              # Local data & SQLite config
+│   │   ├── main.py                # FastAPI entry point
+│   │   ├── config.py              # Local data & SQLite configuration
 │   │   ├── database/              # SQLAlchemy engine & session (WAL + FK)
 │   │   ├── models/                # Relational ORM entities
 │   │   ├── schemas/               # Pydantic schemas
-│   │   ├── api/                   # REST API routers
+│   │   ├── api/                   # REST route modules
 │   │   ├── services/              # Repository, graph & intelligence services
-│   │   ├── analysis_engine/       # Deterministic AST, coupling, evolution & learning engines
+│   │   ├── analysis_engine/       # git, source_parser, dependency, coupling, evolution, impact, learning
 │   │   └── tests/                 # Controlled-repo pytest suite
 │   ├── pytest.ini
 │   └── requirements.txt
@@ -95,7 +223,7 @@ gitscope/
 
 ## Quick Start
 
-### 1. Backend (FastAPI + SQLite)
+### 1. Start the Backend (FastAPI + SQLite)
 
 ```bash
 cd backend
@@ -105,10 +233,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
-- Health check: `http://localhost:8000/api/health`
-- OpenAPI docs: `http://localhost:8000/docs`
-
-### 2. Frontend (Next.js)
+### 2. Start the Frontend (Next.js)
 
 In a second terminal:
 
@@ -118,7 +243,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` and import any local Git repository, GitHub HTTPS URL, or `.zip` archive.
+Open **`http://localhost:3000`** and import any local Git repository, GitHub HTTPS URL, or `.zip` archive.
 
 ### 3. Tests & Production Build
 
@@ -135,9 +260,9 @@ cd frontend && npm run build
 ## Security Guarantees
 
 - Uses subprocess argument arrays (`shell=False`) with `core.fsmonitor=false` and `core.pager=cat`.
-- Never executes imported repository scripts, installs dependencies, or runs builds.
-- Path validation & ZIP path-traversal protection.
-- Local SQLite storage (`backend/data/gitscope.db`) with no external source-code uploads.
+- Never executes imported repository scripts, installs dependencies, or runs build commands.
+- Strict path validation and ZIP path-traversal protection (`100 MB` upload cap).
+- All extracted metadata stays local in SQLite (`backend/data/gitscope.db`).
 
 ## License
 
