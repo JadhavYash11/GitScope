@@ -36,6 +36,7 @@ class RepositorySummary(BaseModel):
     last_commit_at: Optional[datetime] = None
     last_analyzed_at: Optional[datetime] = None
     created_at: datetime
+    path_exists: bool = True
 
 
 class LanguageStat(BaseModel):

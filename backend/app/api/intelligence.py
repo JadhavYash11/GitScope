@@ -27,7 +27,7 @@ from app.services.intelligence_service import (
     get_repository_analytics,
     update_learning_stage_progress,
 )
-from app.services.repository_service import import_local_repository
+from app.services.repository_service import import_local_repository, serialize_repository
 
 router = APIRouter(prefix="/api/repositories", tags=["intelligence"])
 
@@ -104,7 +104,7 @@ def import_github_repository(
         repo.source_type = "github"
         db.commit()
         db.refresh(repo)
-        return RepositorySummary.model_validate(repo)
+        return serialize_repository(repo)
     except GitAnalysisError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -156,7 +156,7 @@ async def import_zip_repository(
         repo.source_type = "zip"
         db.commit()
         db.refresh(repo)
-        return RepositorySummary.model_validate(repo)
+        return serialize_repository(repo)
     except zipfile.BadZipFile as exc:
         shutil.rmtree(target_dir, ignore_errors=True)
         raise HTTPException(status_code=400, detail="Uploaded file is not a valid ZIP archive.") from exc

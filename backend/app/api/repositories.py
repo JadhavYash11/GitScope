@@ -1,6 +1,7 @@
 """Repository management and overview API endpoints."""
 from __future__ import annotations
 
+import logging
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -19,7 +20,10 @@ from app.services.repository_service import (
     build_repository_overview,
     import_local_repository,
     refresh_repository_analysis,
+    serialize_repository,
 )
+
+logger = logging.getLogger("gitscope.api.repositories")
 
 router = APIRouter(prefix="/api/repositories", tags=["repositories"])
 
@@ -39,7 +43,7 @@ def list_repositories(db: Session = Depends(get_db)) -> List[RepositorySummary]:
     repos = list(
         db.scalars(select(Repository).order_by(Repository.updated_at.desc(), Repository.id.desc()))
     )
-    return [RepositorySummary.model_validate(r) for r in repos]
+    return [serialize_repository(r) for r in repos]
 
 
 @router.post("/import", response_model=RepositorySummary, status_code=status.HTTP_201_CREATED)
@@ -50,17 +54,19 @@ def import_repository(
     try:
         repo = import_local_repository(db, raw_path=payload.path, name=payload.name)
     except GitAnalysisError as exc:
+        logger.warning("Failed to import repository path=%s: %s", payload.path, exc)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
-    return RepositorySummary.model_validate(repo)
+    logger.info("Registered repository id=%d (%s) at %s", repo.id, repo.name, repo.source_path)
+    return serialize_repository(repo)
 
 
 @router.get("/{repo_id}", response_model=RepositorySummary)
 def get_repository(repo_id: int, db: Session = Depends(get_db)) -> RepositorySummary:
     repo = _get_repo_or_404(db, repo_id)
-    return RepositorySummary.model_validate(repo)
+    return serialize_repository(repo)
 
 
 @router.get("/{repo_id}/overview", response_model=RepositoryOverview)
@@ -75,15 +81,18 @@ def refresh_repository(repo_id: int, db: Session = Depends(get_db)) -> Repositor
     try:
         updated = refresh_repository_analysis(db, repo)
     except GitAnalysisError as exc:
+        logger.warning("Failed to refresh repository id=%d (%s): %s", repo.id, repo.source_path, exc)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
-    return RepositorySummary.model_validate(updated)
+    logger.info("Refreshed repository id=%d (%s)", updated.id, updated.name)
+    return serialize_repository(updated)
 
 
 @router.delete("/{repo_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_repository(repo_id: int, db: Session = Depends(get_db)) -> None:
     repo = _get_repo_or_404(db, repo_id)
+    logger.info("Removing repository registration id=%d (%s) from database", repo.id, repo.name)
     db.delete(repo)
     db.commit()

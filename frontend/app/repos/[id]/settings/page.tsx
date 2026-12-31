@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { RefreshCw, Trash2, ShieldCheck, Database, Loader2 } from "lucide-react";
+import { RefreshCw, Trash2, ShieldCheck, Database, Loader2, AlertCircle } from "lucide-react";
 import { api } from "@/services/api";
 import type { RepositorySummary } from "@/types/repository";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
@@ -85,6 +85,16 @@ export default function SettingsPage() {
               <span className="text-muted">Last analyzed:</span>{" "}
               {formatDateTime(repo.last_analyzed_at)}
             </p>
+            {repo.path_exists === false && (
+              <div className="mt-2 flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 text-amber-700 dark:text-amber-300">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>
+                  The repository directory was not found on disk. All previously analyzed metadata
+                  and history are preserved. Restore the folder or re-import it to run a fresh
+                  analysis.
+                </span>
+              </div>
+            )}
           </div>
         )}
 

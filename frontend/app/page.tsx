@@ -282,6 +282,15 @@ export default function LandingPage() {
                       >
                         {repo.source_path}
                       </p>
+                      {repo.path_exists === false && (
+                        <p
+                          className="mt-2 inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300"
+                          title="The local folder could not be found. Cached analysis is preserved."
+                        >
+                          <AlertCircle className="h-3 w-3 shrink-0" />
+                          Local folder missing — cached data preserved
+                        </p>
+                      )}
                     </div>
                     <button
                       type="button"

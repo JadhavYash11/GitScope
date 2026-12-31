@@ -126,9 +126,24 @@ def sample_repo(tmp_path: Path) -> Path:
 
 
 @pytest.fixture()
-def client(tmp_path: Path) -> Generator[TestClient, None, None]:
-    """Yield a FastAPI TestClient wired to a fresh temporary SQLite database."""
+def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, None, None]:
+    """Yield a FastAPI TestClient wired to a fresh temporary SQLite database and repo dir."""
     db_file = tmp_path / "test_gitscope.db"
+    test_data_dir = tmp_path / "data"
+    test_repos_dir = test_data_dir / "repositories"
+    test_repos_dir.mkdir(parents=True, exist_ok=True)
+
+    import app.config as config_mod
+    import app.api.intelligence as intel_mod
+    import app.main as main_mod
+
+    monkeypatch.setattr(config_mod, "DATA_DIR", test_data_dir)
+    monkeypatch.setattr(config_mod, "MANAGED_REPOS_DIR", test_repos_dir)
+    monkeypatch.setattr(intel_mod, "MANAGED_REPOS_DIR", test_repos_dir)
+    monkeypatch.setattr(main_mod, "DATA_DIR", test_data_dir)
+    monkeypatch.setattr(main_mod, "MANAGED_REPOS_DIR", test_repos_dir)
+    monkeypatch.setattr(main_mod, "get_database_path", lambda: db_file.resolve())
+
     test_engine = create_engine(
         f"sqlite:///{db_file}",
         connect_args={"check_same_thread": False},

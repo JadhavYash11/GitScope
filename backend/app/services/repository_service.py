@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import datetime, timezone
 import json
+import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -39,8 +40,33 @@ from app.schemas.repository import (
 )
 
 
+logger = logging.getLogger("gitscope.repositories")
+
+
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _source_path_exists(source_path: str) -> bool:
+    try:
+        return Path(source_path).is_dir()
+    except OSError:
+        return False
+
+
+def serialize_repository(repo: Repository) -> RepositorySummary:
+    """Serialize a Repository ORM entity with live filesystem availability status."""
+    exists = _source_path_exists(repo.source_path)
+    if not exists:
+        logger.warning(
+            "Registered repository id=%d (%s) path is missing on disk: %s "
+            "(cached metadata and analysis are preserved).",
+            repo.id,
+            repo.name,
+            repo.source_path,
+        )
+    summary = RepositorySummary.model_validate(repo)
+    return summary.model_copy(update={"path_exists": exists})
 
 
 def _compute_language_stats(files: List[File]) -> List[Dict[str, Any]]:
@@ -484,7 +510,7 @@ def build_repository_overview(db: Session, repo: Repository) -> RepositoryOvervi
     }
 
     return RepositoryOverview(
-        repository=RepositorySummary.model_validate(repo),
+        repository=serialize_repository(repo),
         languages=languages,
         entry_points=entry_points,
         top_directories=top_directories,

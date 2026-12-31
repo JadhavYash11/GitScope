@@ -20,6 +20,7 @@ export interface RepositorySummary {
   last_commit_at: string | null;
   last_analyzed_at: string | null;
   created_at: string;
+  path_exists?: boolean;
 }
 
 export interface LanguageStat {
