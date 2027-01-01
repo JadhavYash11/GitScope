@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api import commits, contributors, files, graphs, intelligence, repositories
+from app.api import auth, commits, contributors, files, graphs, intelligence, repositories
 from app.config import CORS_ORIGINS, DATA_DIR, DATABASE_URL, MANAGED_REPOS_DIR, get_database_path
 from app.database.session import get_db, init_db
 from app.models.entities import Repository
@@ -47,6 +47,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router)
 app.include_router(repositories.router)
 app.include_router(commits.router)
 app.include_router(contributors.router)

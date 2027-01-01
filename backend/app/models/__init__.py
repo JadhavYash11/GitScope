@@ -10,6 +10,7 @@ from app.models.entities import (
     Repository,
     Snapshot,
     Tag,
+    User,
 )
 
 __all__ = [
@@ -24,4 +25,5 @@ __all__ = [
     "Repository",
     "Snapshot",
     "Tag",
+    "User",
 ]

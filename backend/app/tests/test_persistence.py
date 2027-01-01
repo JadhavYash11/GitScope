@@ -11,7 +11,9 @@ import pytest
 from app.database.session import migrate_legacy_data_if_needed
 
 
-def test_health_reports_persistence_metadata(client: TestClient, sample_repo: Path) -> None:
+def test_health_reports_persistence_metadata(
+    client: TestClient, sample_repo: Path, auth_headers: dict[str, str]
+) -> None:
     health = client.get("/api/health")
     assert health.status_code == 200
     data = health.json()
@@ -21,7 +23,7 @@ def test_health_reports_persistence_metadata(client: TestClient, sample_repo: Pa
     assert "managed_repos_dir" in data
     assert data["repository_count"] == 0
 
-    imp = client.post("/api/repositories/import", json={"path": str(sample_repo)})
+    imp = client.post("/api/repositories/import", json={"path": str(sample_repo)}, headers=auth_headers)
     assert imp.status_code == 201
     assert imp.json()["path_exists"] is True
 
@@ -29,8 +31,10 @@ def test_health_reports_persistence_metadata(client: TestClient, sample_repo: Pa
     assert health_after["repository_count"] == 1
 
 
-def test_missing_repository_path_is_handled_gracefully(client: TestClient, sample_repo: Path) -> None:
-    imp = client.post("/api/repositories/import", json={"path": str(sample_repo)})
+def test_missing_repository_path_is_handled_gracefully(
+    client: TestClient, sample_repo: Path, auth_headers: dict[str, str]
+) -> None:
+    imp = client.post("/api/repositories/import", json={"path": str(sample_repo)}, headers=auth_headers)
     assert imp.status_code == 201
     repo_id = imp.json()["id"]
 
@@ -38,22 +42,22 @@ def test_missing_repository_path_is_handled_gracefully(client: TestClient, sampl
     shutil.rmtree(sample_repo)
 
     # Listing and overview must preserve the record and flag path_exists=False
-    repos = client.get("/api/repositories")
+    repos = client.get("/api/repositories", headers=auth_headers)
     assert repos.status_code == 200
     assert len(repos.json()) == 1
     assert repos.json()[0]["id"] == repo_id
     assert repos.json()[0]["path_exists"] is False
 
-    overview = client.get(f"/api/repositories/{repo_id}/overview")
+    overview = client.get(f"/api/repositories/{repo_id}/overview", headers=auth_headers)
     assert overview.status_code == 200
     assert overview.json()["repository"]["path_exists"] is False
     assert overview.json()["repository"]["total_commits"] == 5
 
     # Refresh fails cleanly with HTTP 400 and does NOT delete the registration
-    refresh = client.post(f"/api/repositories/{repo_id}/refresh")
+    refresh = client.post(f"/api/repositories/{repo_id}/refresh", headers=auth_headers)
     assert refresh.status_code == 400
 
-    still_there = client.get(f"/api/repositories/{repo_id}")
+    still_there = client.get(f"/api/repositories/{repo_id}", headers=auth_headers)
     assert still_there.status_code == 200
     assert still_there.json()["path_exists"] is False
 

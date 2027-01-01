@@ -18,8 +18,9 @@ from sqlalchemy.orm import Session
 from app.analysis_engine.git_analyzer import GitAnalysisError
 from app.config import MANAGED_REPOS_DIR, ensure_directories
 from app.database.session import get_db
-from app.models.entities import Branch, Commit, Relationship, Repository, Tag
+from app.models.entities import Branch, Commit, Relationship, Repository, Tag, User
 from app.schemas.repository import RepositorySummary
+from app.services.auth import get_current_user
 from app.services.intelligence_service import (
     compare_repository_snapshots,
     get_evolution_timeline,
@@ -32,9 +33,9 @@ from app.services.repository_service import import_local_repository, serialize_r
 router = APIRouter(prefix="/api/repositories", tags=["intelligence"])
 
 
-def _get_repo(db: Session, repo_id: int) -> Repository:
+def _get_repo(db: Session, repo_id: int, current_user: User) -> Repository:
     repo = db.get(Repository, repo_id)
-    if repo is None:
+    if repo is None or repo.owner_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Repository {repo_id} not found.")
     return repo
 
@@ -63,6 +64,7 @@ def _slugify(value: str) -> str:
 @router.post("/import/github", response_model=RepositorySummary, status_code=status.HTTP_201_CREATED)
 def import_github_repository(
     payload: ImportGitHubRequest,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> RepositorySummary:
     url = payload.url.strip()
@@ -73,7 +75,7 @@ def import_github_repository(
         )
     ensure_directories()
     repo_slug = _slugify(payload.name or url.rstrip("/").split("/")[-1].replace(".git", ""))
-    target_dir = MANAGED_REPOS_DIR / repo_slug
+    target_dir = MANAGED_REPOS_DIR / f"u{current_user.id}-{repo_slug}"
     if target_dir.exists():
         # Reuse existing managed clone by running git fetch/pull safely or fresh re-analysis
         pass
@@ -100,7 +102,12 @@ def import_github_repository(
             raise HTTPException(status_code=408, detail="Cloning repository timed out.") from exc
 
     try:
-        repo = import_local_repository(db, raw_path=str(target_dir), name=payload.name or repo_slug)
+        repo = import_local_repository(
+            db,
+            raw_path=str(target_dir),
+            name=payload.name or repo_slug,
+            owner_id=current_user.id,
+        )
         repo.source_type = "github"
         db.commit()
         db.refresh(repo)
@@ -113,13 +120,14 @@ def import_github_repository(
 async def import_zip_repository(
     file: UploadFile = UploadFileParam(...),
     name: Optional[str] = Form(default=None),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> RepositorySummary:
     if not file.filename or not file.filename.lower().endswith(".zip"):
         raise HTTPException(status_code=400, detail="Only .zip archives are supported.")
     ensure_directories()
     repo_slug = _slugify(name or Path(file.filename).stem)
-    target_dir = MANAGED_REPOS_DIR / f"zip-{repo_slug}"
+    target_dir = MANAGED_REPOS_DIR / f"u{current_user.id}-zip-{repo_slug}"
     if target_dir.exists():
         shutil.rmtree(target_dir, ignore_errors=True)
 
@@ -132,13 +140,15 @@ async def import_zip_repository(
 
     try:
         target_dir.mkdir(parents=True, exist_ok=True)
+        resolved_target = target_dir.resolve()
         with zipfile.ZipFile(tmp_path, "r") as zf:
-            # Strict path-traversal prevention
+            # Strict path-traversal prevention using Path.is_relative_to (avoids prefix collisions)
             for member in zf.infolist():
-                member_path = (target_dir / member.filename).resolve()
-                if not str(member_path).startswith(str(target_dir.resolve())):
+                member_path = (resolved_target / member.filename).resolve()
+                if not member_path.is_relative_to(resolved_target):
+                    shutil.rmtree(target_dir, ignore_errors=True)
                     raise HTTPException(status_code=400, detail="ZIP archive contains unsafe paths.")
-            zf.extractall(target_dir)
+            zf.extractall(resolved_target)
 
         # If archive wrapped everything in a single top-level directory, use it
         entries = [e for e in target_dir.iterdir() if e.name != "__MACOSX"]
@@ -152,7 +162,12 @@ async def import_zip_repository(
             subprocess.run(["git", "-C", str(repo_root), "add", "."], check=True, shell=False)
             subprocess.run(["git", "-C", str(repo_root), "commit", "-m", "Imported ZIP archive snapshot"], check=True, shell=False)
 
-        repo = import_local_repository(db, raw_path=str(repo_root), name=name or repo_slug)
+        repo = import_local_repository(
+            db,
+            raw_path=str(repo_root),
+            name=name or repo_slug,
+            owner_id=current_user.id,
+        )
         repo.source_type = "zip"
         db.commit()
         db.refresh(repo)
@@ -165,8 +180,12 @@ async def import_zip_repository(
 
 
 @router.get("/{repo_id}/dependencies")
-def get_dependencies(repo_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
-    _get_repo(db, repo_id)
+def get_dependencies(
+    repo_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    _get_repo(db, repo_id, current_user)
     rows = list(
         db.scalars(
             select(Relationship).where(
@@ -190,8 +209,12 @@ def get_dependencies(repo_id: int, db: Session = Depends(get_db)) -> Dict[str, A
 
 
 @router.get("/{repo_id}/coupling")
-def get_coupling(repo_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
-    _get_repo(db, repo_id)
+def get_coupling(
+    repo_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    _get_repo(db, repo_id, current_user)
     rows = list(
         db.scalars(
             select(Relationship)
@@ -222,8 +245,12 @@ def get_coupling(repo_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
 
 
 @router.get("/{repo_id}/snapshots/refs")
-def list_snapshot_refs(repo_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
-    _get_repo(db, repo_id)
+def list_snapshot_refs(
+    repo_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    _get_repo(db, repo_id, current_user)
     branches = [
         {"name": b.name, "commit_sha": b.commit_sha, "is_default": b.is_default}
         for b in db.scalars(
@@ -255,9 +282,10 @@ def list_snapshot_refs(repo_id: int, db: Session = Depends(get_db)) -> Dict[str,
 def compare_repo_snapshots(
     repo_id: int,
     payload: CompareSnapshotsRequest,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    repo = _get_repo(db, repo_id)
+    repo = _get_repo(db, repo_id, current_user)
     try:
         return compare_repository_snapshots(db, repo, ref_a=payload.ref_a.strip(), ref_b=payload.ref_b.strip())
     except GitAnalysisError as exc:
@@ -265,27 +293,43 @@ def compare_repo_snapshots(
 
 
 @router.get("/{repo_id}/evolution")
-def get_repo_evolution(repo_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
-    repo = _get_repo(db, repo_id)
+def get_repo_evolution(
+    repo_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    repo = _get_repo(db, repo_id, current_user)
     return get_evolution_timeline(db, repo)
 
 
 @router.get("/{repo_id}/analytics")
-def get_repo_analytics_endpoint(repo_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
-    repo = _get_repo(db, repo_id)
+def get_repo_analytics_endpoint(
+    repo_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    repo = _get_repo(db, repo_id, current_user)
     return get_repository_analytics(db, repo)
 
 
 @router.get("/{repo_id}/learning-path")
-def get_repo_learning_path(repo_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
-    repo = _get_repo(db, repo_id)
+def get_repo_learning_path(
+    repo_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    repo = _get_repo(db, repo_id, current_user)
     return get_learning_journey(db, repo)
 
 
 @router.get("/{repo_id}/branches-explorer")
-def get_branches_explorer(repo_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
+def get_branches_explorer(
+    repo_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
     """Return actual Git branches with their real reachable commits, tags, merges, and divergence info."""
-    repo = _get_repo(db, repo_id)
+    repo = _get_repo(db, repo_id, current_user)
     branches = list(
         db.scalars(
             select(Branch)
@@ -378,9 +422,10 @@ def get_branches_explorer(repo_id: int, db: Session = Depends(get_db)) -> Dict[s
 def save_repo_learning_progress(
     repo_id: int,
     payload: UpdateLearningRequest,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    repo = _get_repo(db, repo_id)
+    repo = _get_repo(db, repo_id, current_user)
     return update_learning_stage_progress(
         db,
         repo,

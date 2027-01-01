@@ -10,8 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.api.repositories import _get_repo_or_404
 from app.database.session import get_db
-from app.models.entities import Commit, FileChange
+from app.models.entities import Commit, FileChange, User
 from app.schemas.repository import CommitDetail, CommitListResponse, FileChangeInfo
+from app.services.auth import get_current_user
 from app.services.repository_service import serialize_commit
 
 router = APIRouter(prefix="/api/repositories/{repo_id}/commits", tags=["commits"])
@@ -28,9 +29,10 @@ def list_commits(
     commit_type: Optional[str] = Query(default=None, pattern="^(all|merge|normal)$"),
     date_from: Optional[str] = Query(default=None),
     date_to: Optional[str] = Query(default=None),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> CommitListResponse:
-    _get_repo_or_404(db, repo_id)
+    _get_repo_or_404(db, repo_id, current_user)
 
     stmt = select(Commit).where(Commit.repository_id == repo_id)
     count_stmt = select(func.count(Commit.id)).where(Commit.repository_id == repo_id)
@@ -96,9 +98,10 @@ def list_commits(
 def get_commit_detail(
     repo_id: int,
     commit_ref: str,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> CommitDetail:
-    _get_repo_or_404(db, repo_id)
+    _get_repo_or_404(db, repo_id, current_user)
 
     commit = None
     if commit_ref.isdigit():
@@ -149,13 +152,14 @@ def get_commit_diff(
     repo_id: int,
     commit_ref: str,
     file_path: Optional[str] = Query(default=None),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     """Return read-only unified diff text for a commit (safely truncated for browser rendering)."""
     from pathlib import Path
     from app.analysis_engine.git_analyzer.analyzer import GitAnalysisError, _run_git
 
-    repo = _get_repo_or_404(db, repo_id)
+    repo = _get_repo_or_404(db, repo_id, current_user)
     commit = db.scalar(
         select(Commit).where(
             Commit.repository_id == repo_id,

@@ -7,7 +7,7 @@ import shutil
 import sqlite3
 from typing import Generator
 
-from sqlalchemy import create_engine, event, func, select
+from sqlalchemy import create_engine, event, func, inspect, select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -161,10 +161,44 @@ def init_db() -> None:
 
     repo_count = 0
     try:
+        from app.services.auth import seed_admin_user
+
+        # Safe in-place migration: add repositories.owner_id for existing databases
+        inspector = inspect(engine)
+        if "repositories" in inspector.get_table_names():
+            cols = {c["name"] for c in inspector.get_columns("repositories")}
+            if "owner_id" not in cols:
+                with engine.begin() as conn:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE repositories ADD COLUMN owner_id INTEGER "
+                            "REFERENCES users(id) ON DELETE SET NULL"
+                        )
+                    )
+                logger.info("Added owner_id column to repositories table.")
+
         with SessionLocal() as db:
+            seed_admin_user(db)
+            # Assign legacy unowned repositories to the admin user so existing data isn't orphaned
+            admin_user = db.scalar(
+                select(entities.User).where(entities.User.role == "admin").order_by(entities.User.id.asc())
+            )
+            if admin_user is not None:
+                unowned = list(
+                    db.scalars(select(entities.Repository).where(entities.Repository.owner_id.is_(None)))
+                )
+                if unowned:
+                    for repo in unowned:
+                        repo.owner_id = admin_user.id
+                    db.commit()
+                    logger.info(
+                        "Assigned %d existing unowned repositories to admin user '%s'.",
+                        len(unowned),
+                        admin_user.username,
+                    )
             repo_count = int(db.scalar(select(func.count(entities.Repository.id))) or 0)
     except Exception as exc:  # pragma: no cover - defensive logging only
-        logger.warning("Could not query repository count during startup: %s", exc)
+        logger.warning("Could not initialize auth seed / repository count during startup: %s", exc)
 
     if migrated:
         logger.info(

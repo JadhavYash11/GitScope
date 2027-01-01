@@ -20,6 +20,7 @@ import { api } from "@/services/api";
 import type { RepositorySummary } from "@/types/repository";
 import { ImportModal } from "@/components/common/ImportModal";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
+import { useAuth } from "@/components/common/AuthProvider";
 import { formatDate, formatNumber } from "@/lib/utils";
 
 const HERO_VIDEO_URL =
@@ -27,6 +28,7 @@ const HERO_VIDEO_URL =
 
 export default function LandingPage() {
   const router = useRouter();
+  const { user, loading: authLoading, logout } = useAuth();
   const [repos, setRepos] = useState<RepositorySummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [backendError, setBackendError] = useState<string | null>(null);
@@ -43,6 +45,12 @@ export default function LandingPage() {
   }, []);
 
   const loadRepos = async () => {
+    if (!user) {
+      setRepos([]);
+      setBackendError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setBackendError(null);
     try {
@@ -60,8 +68,10 @@ export default function LandingPage() {
   };
 
   useEffect(() => {
+    if (authLoading) return;
     loadRepos();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, user?.id]);
 
   const handleImported = (repo: RepositorySummary) => {
     setModalOpen(false);
@@ -127,10 +137,30 @@ export default function LandingPage() {
             <a href="#repositories" className="hidden transition-colors hover:text-white sm:inline">
               Repositories ({repos.length})
             </a>
+            {user ? (
+              <>
+                {user.role === "admin" ? (
+                  <Link href="/admin" className="transition-colors hover:text-white">
+                    Admin
+                  </Link>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="text-white/80 transition-colors hover:text-white"
+                >
+                  Sign Out
+                </button>
+              </>
+            ) : (
+              <Link href="/login" className="transition-colors hover:text-white">
+                Sign In
+              </Link>
+            )}
             <ThemeToggle />
             <button
               type="button"
-              onClick={() => setModalOpen(true)}
+              onClick={() => (user ? setModalOpen(true) : router.push("/login"))}
               className="inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2 text-[13px] font-medium text-[#0f172a] transition-transform duration-200 hover:scale-[1.03]"
             >
               Import

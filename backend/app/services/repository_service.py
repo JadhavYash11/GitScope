@@ -315,6 +315,7 @@ def import_local_repository(
     raw_path: str,
     name: Optional[str] = None,
     max_commits: int = MAX_COMMITS_DEFAULT,
+    owner_id: Optional[int] = None,
 ) -> Repository:
     """Validate, import, and analyze a local Git repository synchronously."""
     resolved_path = validate_local_repository(raw_path)
@@ -322,10 +323,16 @@ def import_local_repository(
 
     existing = db.scalar(select(Repository).where(Repository.source_path == source_path_str))
     if existing is not None:
+        if owner_id is not None and existing.owner_id is not None and existing.owner_id != owner_id:
+            raise GitAnalysisError("This repository path is already imported by another user.")
+        if owner_id is not None and existing.owner_id is None:
+            existing.owner_id = owner_id
+            db.commit()
         return refresh_repository_analysis(db, existing, max_commits=max_commits)
 
     display_name = (name or "").strip() or resolved_path.name
     repo = Repository(
+        owner_id=owner_id,
         name=display_name,
         source_type="local",
         source_path=source_path_str,

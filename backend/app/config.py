@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import secrets
 import sys
 from typing import Optional
 
@@ -77,6 +78,31 @@ CORS_ORIGINS = [
 MAX_COMMITS_DEFAULT = int(os.environ.get("GITSCOPE_MAX_COMMITS", "5000"))
 GRAPH_COMMIT_LIMIT_DEFAULT = 250
 GRAPH_COMMIT_LIMIT_MAX = 1000
+
+# Authentication settings
+AUTH_TOKEN_TTL_HOURS = int(os.environ.get("GITSCOPE_AUTH_TOKEN_TTL_HOURS", "24"))
+ADMIN_USERNAME = os.environ.get("GITSCOPE_ADMIN_USERNAME", "admin").strip()
+ADMIN_PASSWORD = os.environ.get("GITSCOPE_ADMIN_PASSWORD", "")
+
+
+def get_auth_secret() -> str:
+    """Return the JWT signing secret from env or a persistent local file in DATA_DIR."""
+    env_secret = os.environ.get("GITSCOPE_AUTH_SECRET", "").strip()
+    if env_secret:
+        return env_secret
+    ensure_directories()
+    secret_path = DATA_DIR / ".auth_secret"
+    if secret_path.is_file():
+        existing = secret_path.read_text(encoding="utf-8").strip()
+        if existing:
+            return existing
+    generated = secrets.token_urlsafe(48)
+    secret_path.write_text(generated, encoding="utf-8")
+    try:
+        os.chmod(secret_path, 0o600)
+    except OSError:
+        pass
+    return generated
 
 
 def get_database_path() -> Optional[Path]:

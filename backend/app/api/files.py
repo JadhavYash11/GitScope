@@ -10,13 +10,14 @@ from sqlalchemy.orm import Session
 
 from app.api.repositories import _get_repo_or_404
 from app.database.session import get_db
-from app.models.entities import Commit, File, FileChange
+from app.models.entities import Commit, File, FileChange, User
 from app.schemas.repository import (
     FileHistoryEntry,
     FileInfo,
     FileIntelligenceBasic,
     FileListResponse,
 )
+from app.services.auth import get_current_user
 
 router = APIRouter(prefix="/api/repositories/{repo_id}/files", tags=["files"])
 
@@ -31,9 +32,10 @@ def list_files(
     directory: Optional[str] = Query(default=None),
     include_deleted: bool = Query(default=False),
     sort_by: str = Query(default="commits", pattern="^(commits|path|size|churn)$"),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> FileListResponse:
-    _get_repo_or_404(db, repo_id)
+    _get_repo_or_404(db, repo_id, current_user)
 
     stmt = select(File).where(File.repository_id == repo_id)
     count_stmt = select(func.count(File.id)).where(File.repository_id == repo_id)
@@ -83,9 +85,10 @@ def get_file_history(
     repo_id: int,
     file_id: int,
     limit: int = Query(default=100, ge=1, le=500),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> List[FileHistoryEntry]:
-    _get_repo_or_404(db, repo_id)
+    _get_repo_or_404(db, repo_id, current_user)
     file_obj = db.scalar(select(File).where(File.repository_id == repo_id, File.id == file_id))
     if file_obj is None:
         raise HTTPException(
@@ -124,9 +127,10 @@ def get_file_history(
 def get_file_intelligence(
     repo_id: int,
     file_id: int,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    repo = _get_repo_or_404(db, repo_id)
+    repo = _get_repo_or_404(db, repo_id, current_user)
     file_obj = db.scalar(select(File).where(File.repository_id == repo_id, File.id == file_id))
     if file_obj is None:
         raise HTTPException(

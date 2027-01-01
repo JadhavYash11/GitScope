@@ -7,17 +7,44 @@ import type {
   RepositoryOverview,
   RepositorySummary,
 } from "@/types/repository";
+import type { AdminUsersResponse, AuthTokenResponse, AuthUser } from "@/types/auth";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const AUTH_TOKEN_KEY = "gitscope_auth_token";
+
+export function getStoredAuthToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAuthToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) {
+      window.localStorage.setItem(AUTH_TOKEN_KEY, token);
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const isFormData = init?.body instanceof FormData;
+  const token = getStoredAuthToken();
+  const authHeader: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: isFormData
-      ? init?.headers
+      ? { ...authHeader, ...(init?.headers || {}) }
       : {
           "Content-Type": "application/json",
+          ...authHeader,
           ...(init?.headers || {}),
         },
     cache: "no-store",
@@ -47,6 +74,25 @@ export const api = {
     request<{ status: string; service: string; version: string; phase: number; database: string }>(
       "/api/health"
     ),
+
+  register: (username: string, password: string) =>
+    request<AuthTokenResponse>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }),
+
+  login: (username: string, password: string) =>
+    request<AuthTokenResponse>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }),
+
+  getMe: () => request<AuthUser>("/api/auth/me"),
+
+  listUsers: () => request<AdminUsersResponse>("/api/admin/users"),
+
+  deleteUser: (userId: number) =>
+    request<void>(`/api/admin/users/${userId}`, { method: "DELETE" }),
 
   listRepositories: () => request<RepositorySummary[]>("/api/repositories"),
 

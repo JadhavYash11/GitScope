@@ -173,3 +173,15 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[TestCli
         yield tc
     app.dependency_overrides.clear()
     test_engine.dispose()
+
+
+@pytest.fixture()
+def auth_headers(client: TestClient) -> Dict[str, str]:
+    """Register a test user via the real auth flow and return Bearer authorization headers."""
+    resp = client.post(
+        "/api/auth/register",
+        json={"username": "test_user", "password": "TestPassword123!"},
+    )
+    assert resp.status_code == 201, resp.text
+    token = resp.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
