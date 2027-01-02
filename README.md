@@ -107,6 +107,8 @@ flowchart LR
 | **Evolution Studio** | `/repos/[id]/evolution` | Earlier vs Later snapshot selector (commit/branch/tag), side-by-side color-coded diff, added/removed dependencies, directories & symbols, net line growth timeline |
 | **Learning Hub** | `/repos/[id]/learning` | 6 deterministic chapters backed by real repo data, live deep-links to files/graphs/commits, knowledge checks, SQLite progress tracking, technical glossary |
 | **Settings** | `/repos/[id]/settings` | Theme toggle (light/dark editorial), re-run analysis, remove repository, local-first privacy summary |
+| **Authentication** | `/login` | Sign in or register an account backed by SQLite + signed tokens |
+| **Admin Dashboard** | `/admin` | User overview, repo ownership counts, and user management (`admin` role) |
 
 ---
 
@@ -172,6 +174,11 @@ erDiagram
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Service health and version |
+| `POST` | `/api/auth/register` | Register a new user account and return an access token |
+| `POST` | `/api/auth/login` | Authenticate an existing user and return an access token |
+| `GET` | `/api/auth/me` | Return the currently authenticated user profile |
+| `GET` | `/api/admin/users` | List all users, active/admin counts, and repo counts (`admin` only) |
+| `DELETE` | `/api/admin/users/{user_id}` | Delete a user account (`admin` only, cannot delete self) |
 | `POST` | `/api/repositories/import` | Import a local Git repository |
 | `POST` | `/api/repositories/import/github` | Clone and analyze an HTTPS GitHub repo |
 | `POST` | `/api/repositories/import/zip` | Upload and safely analyze a `.zip` archive |
@@ -244,6 +251,20 @@ npm run dev
 ```
 
 Open **`http://localhost:3000`** and import any local Git repository, GitHub HTTPS URL, or `.zip` archive.
+
+### Environment Variables
+
+Copy [`.env.example`](.env.example) to `.env` (or `backend/.env` and `frontend/.env.local`) to override defaults:
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `GITSCOPE_DATA_DIR` | OS user data dir | Persistent directory for SQLite DB and managed clones |
+| `GITSCOPE_DATABASE_URL` | SQLite in `DATA_DIR` | Optional SQLAlchemy database URL override |
+| `GITSCOPE_CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Allowed frontend origins (comma-separated) |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Backend API base URL used by the frontend |
+| `GITSCOPE_ADMIN_USERNAME` | `admin` | Initial admin username seeded on startup |
+| `GITSCOPE_ADMIN_PASSWORD` | `change-me` | Initial admin password seeded on startup |
+| `GITSCOPE_AUTH_SECRET` | Auto-generated in `DATA_DIR/.auth_secret` | Optional signing secret for auth tokens |
 
 ### 3. Tests & Production Build
 
